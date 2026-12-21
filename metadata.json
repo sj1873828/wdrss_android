@@ -1,0 +1,8 @@
+{
+  "name": "wdrss",
+  "description": "Lector RSS con sincronización WebDAV, vistas de carrusel, material, portadas y lectura offline.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
