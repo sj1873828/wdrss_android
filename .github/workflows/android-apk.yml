@@ -1,0 +1,65 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Accept Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Generate wrapper jar and launcher icons
+        run: |
+          gradle wrapper --gradle-version 8.13
+          pip install --quiet pillow
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw
+          import os
+          for name,size in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]:
+              d=f'app/src/main/res/mipmap-{name}'
+              os.makedirs(d,exist_ok=True)
+              for fn in ('ic_launcher.png','ic_launcher_round.png'):
+                  im=Image.new('RGBA',(size,size),(25,118,210,255))
+                  dr=ImageDraw.Draw(im)
+                  dr.ellipse([size*0.2,size*0.2,size*0.8,size*0.8],fill=(255,255,255,255))
+                  im.save(os.path.join(d,fn))
+          PY
+
+      - name: Build release APK (arm64, minified)
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: wdrss-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Publish APK as public release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/*.apk wdRss-1.0.2.apk
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest wdRss-1.0.2.apk --title "wdRss APK" --notes "APK generada por GitHub Actions desde main."
