@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">wdrss</string>
+    <string name="local_storage_title">Almacenamiento Interno</string>
+    <string name="local_storage_chip">Archivos</string>
+    <string name="local_storage_sync_incremental">Sincronización incremental</string>
+    <string name="local_storage_sync_full">Reindexar todo</string>
+    <string name="local_storage_add_folder">Añadir carpeta</string>
+    <string name="local_storage_search_hint">Buscar por ruta, título, artista o álbum...</string>
+    <string name="local_storage_permission_title">Acceso al almacenamiento interno</string>
+    <string name="local_storage_permission_body">Concede permiso de audio o añade una carpeta para indexar rutas, metadatos y carátulas en SQLite.</string>
+    <string name="local_storage_grant_permission">Conceder permiso</string>
+</resources>
