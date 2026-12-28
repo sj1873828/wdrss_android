@@ -15,6 +15,7 @@ import com.example.data.local.ArticleEntity
 import com.example.data.model.Article
 import com.example.data.model.FeedGroup
 import com.example.data.model.GroupStatusInfo
+import com.example.data.model.GroupVisibility
 import com.example.data.model.LocalFolder
 import com.example.data.model.LocalMediaFilter
 import com.example.data.model.LocalStorageSyncState
@@ -152,6 +153,11 @@ val spritzConfig = MutableStateFlow(SpritzConfig())
 // Dialog flags
 val showSettingsDialog = MutableStateFlow(false)
 val showFeedEditorDialog = MutableStateFlow(false)
+val showManageGroupsDialog = MutableStateFlow(false)
+private val _manageableGroups = MutableStateFlow<List<GroupVisibility>>(emptyList())
+val manageableGroups: StateFlow<List<GroupVisibility>> = _manageableGroups.asStateFlow()
+private val _isLoadingManageableGroups = MutableStateFlow(false)
+val isLoadingManageableGroups: StateFlow<Boolean> = _isLoadingManageableGroups.asStateFlow()
 val showCheckFeedsDialog = MutableStateFlow(false)
 val showBatchDeleteDialog = MutableStateFlow(false)
 val showTagGeneratorDialog = MutableStateFlow(false)
@@ -936,6 +942,48 @@ db.articleDao().insertGroups(entities)
 } catch (e: Exception) {
 Log.w("MainViewModel", "Group refresh failed: ${e.message}")
 }
+}
+}
+}
+fun openManageGroups() {
+showManageGroupsDialog.value = true
+_isLoadingManageableGroups.value = true
+viewModelScope.launch(Dispatchers.IO) {
+try {
+val url = prefs.webdavUrl.first()
+val user = prefs.webdavUser.first()
+val pass = prefs.webdavPass.first()
+_manageableGroups.value = webDavService.getManageableGroups(url, user, pass)
+} catch (e: Exception) {
+Log.w("MainViewModel", "Manageable groups load failed: ${e.message}")
+_manageableGroups.value = emptyList()
+} finally {
+_isLoadingManageableGroups.value = false
+}
+}
+}
+fun saveManageGroups(selected: List<GroupVisibility>) {
+viewModelScope.launch(Dispatchers.IO) {
+val url = prefs.webdavUrl.first()
+val user = prefs.webdavUser.first()
+val pass = prefs.webdavPass.first()
+val success = webDavService.saveVisibleGroups(url, user, pass, selected.map { it.gruposFileLine })
+if (success) {
+showManageGroupsDialog.value = false
+_statusMessage.value = "Grupos guardados"
+// Refresca la lista visible desde el servidor y retira de la caché
+// local los grupos que ya no se muestran.
+val selectedIds = selected.map { it.group.id }.toSet()
+try {
+db.articleDao().getAllGroups().first()
+.filter { it.id !in selectedIds && it.id != "favoritos" && it.id != "guardar" }
+.forEach { db.articleDao().deleteGroup(it.id) }
+} catch (e: Exception) {
+Log.w("MainViewModel", "Cached groups cleanup failed: ${e.message}")
+}
+loadGroups()
+} else {
+_statusMessage.value = "Error al guardar grupos"
 }
 }
 }

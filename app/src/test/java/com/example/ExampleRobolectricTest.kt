@@ -452,7 +452,8 @@ class LogicUnitTest {
       ).isEmpty()
     )
 
-    // 4. Genuine downward continuous scroll marks scrolled-past items and settled visible items
+    // 4. Genuine downward continuous scroll marks only items that left through the top;
+    // items appearing at the bottom or still visible when scroll settles stay unread
     tracker.evaluate("tecnologia", false, 0, 120, viewport, 0, 900, true, 20)
     val continuousResult = tracker.evaluate(
       "tecnologia",
@@ -469,7 +470,7 @@ class LogicUnitTest {
       false,
       20
     )
-    assertEquals(listOf(0, 1, 2, 3), continuousResult)
+    assertEquals(listOf(0, 1), continuousResult)
 
     // 5. Large jump (delta > 3) does NOT mark skipped items
     assertTrue(
@@ -523,14 +524,14 @@ class LogicUnitTest {
     assertTrue(tracker.evaluate("guardar", false, 1, false, 10).isEmpty())
     assertTrue(tracker.evaluate("tecnologia", true, 1, false, 10).isEmpty())
 
-    // Forward settled swipe 0 -> 1 marks 0 and 1
-    assertEquals(listOf(0, 1), tracker.evaluate("tecnologia", false, 1, false, 10))
+    // Forward settled swipe 0 -> 1 marks only 0, the page that left the screen
+    assertEquals(listOf(0), tracker.evaluate("tecnologia", false, 1, false, 10))
 
     // Backward swipe 1 -> 0 must NOT mark newly seen
     assertTrue(tracker.evaluate("tecnologia", false, 0, false, 10).isEmpty())
 
-    // Large programmatic jump 0 -> 6 only marks destination slide 6
-    assertEquals(listOf(6), tracker.evaluate("tecnologia", false, 6, false, 10))
+    // Large programmatic jump 0 -> 6 marks neither skipped pages nor the destination
+    assertTrue(tracker.evaluate("tecnologia", false, 6, false, 10).isEmpty())
   }
 
   @Test

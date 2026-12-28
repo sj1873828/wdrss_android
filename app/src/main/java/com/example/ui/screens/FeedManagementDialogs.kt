@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -52,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.data.model.GroupStatusInfo
+import com.example.data.model.GroupVisibility
 import com.example.data.model.RssFeed
 import com.example.ui.theme.DarkCardBorder
 import com.example.ui.theme.DarkSurface
@@ -735,3 +739,126 @@ private fun StatusLine(label: String, value: String) {
     }
 }
 
+// «Editar grupo»: gestionar qué grupos se ven en la pantalla principal,
+// igual que «Gestionar Grupos» de wdrss web (grupos.txt en el servidor).
+@Composable
+fun ManageGroupsDialog(
+    entries: List<GroupVisibility>,
+    isLoading: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (List<GroupVisibility>) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val checkedKeys = remember(entries) {
+        mutableStateListOf<String>().apply {
+            addAll(entries.filter { it.isVisible }.map { "${it.group.id}|${it.group.isPrivate}" })
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = DarkSurface),
+            border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(DarkCardBorder)),
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp)
+                .testTag("manage_groups_dialog")
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Text(
+                    text = "Editar grupo",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Selecciona los grupos que deseas ver en la pantalla principal.",
+                    color = TextSecondary,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
+                )
+
+                when {
+                    isLoading -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(vertical = 16.dp)
+                        ) {
+                            CircularProgressIndicator(color = WdAccentBlue, modifier = Modifier.size(20.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text("Cargando grupos disponibles...", color = TextSecondary, fontSize = 13.sp)
+                        }
+                    }
+                    entries.isEmpty() -> {
+                        Text(
+                            "No se encontraron grupos.",
+                            color = TextSecondary,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(vertical = 16.dp)
+                        )
+                    }
+                    else -> {
+                        LazyColumn(modifier = Modifier.height(320.dp)) {
+                            itemsIndexed(entries) { _, entry ->
+                                val key = "${entry.group.id}|${entry.group.isPrivate}"
+                                val checked = key in checkedKeys
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            if (checked) checkedKeys.remove(key) else checkedKeys.add(key)
+                                        }
+                                        .padding(vertical = 2.dp)
+                                        .testTag("manage_group_row_$key")
+                                ) {
+                                    Text(
+                                        text = (if (entry.group.isPrivate) "\uD83D\uDD12 " else "") + entry.group.name,
+                                        color = TextPrimary,
+                                        fontSize = 14.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Checkbox(
+                                        checked = checked,
+                                        onCheckedChange = { isChecked ->
+                                            if (isChecked) {
+                                                if (key !in checkedKeys) checkedKeys.add(key)
+                                            } else {
+                                                checkedKeys.remove(key)
+                                            }
+                                        },
+                                        colors = CheckboxDefaults.colors(checkedColor = WdAccentBlue)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text("Cancelar", color = TextSecondary)
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            onSave(entries.filter { "${it.group.id}|${it.group.isPrivate}" in checkedKeys })
+                        },
+                        enabled = !isLoading && entries.isNotEmpty(),
+                        colors = ButtonDefaults.buttonColors(containerColor = WdAccentBlue),
+                        modifier = Modifier.testTag("save_manage_groups_btn")
+                    ) {
+                        Text("Guardar", color = Color.White)
+                    }
+                }
+            }
+        }
+    }
+}

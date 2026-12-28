@@ -12,8 +12,8 @@ android {
     applicationId = "com.aistudio.wdrss.zbpbxl"
     minSdk = 24
     targetSdk = 36
-    versionCode = 3
-    versionName = "1.0.2"
+    versionCode = 4
+    versionName = "1.0.3"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     // APK pequeña: solo arm64-v8a (el teléfono de Ángel); sin librerías nativas de otras ABI.

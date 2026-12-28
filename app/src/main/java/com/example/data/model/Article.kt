@@ -63,6 +63,18 @@ data class FeedGroup(
     val remoteBaseName: String = id
 )
 
+/**
+ * Grupo disponible en el servidor para «Editar grupo», con la línea que lo
+ * representa en grupos.txt y si está seleccionado para verse en la
+ * pantalla principal, igual que en wdrss web.
+ */
+@Immutable
+data class GroupVisibility(
+    val group: FeedGroup,
+    val gruposFileLine: String,
+    val isVisible: Boolean
+)
+
 @Immutable
 data class RssFeed(
     val name: String,

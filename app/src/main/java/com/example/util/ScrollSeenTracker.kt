@@ -21,7 +21,6 @@ object ScrollSeenRules {
 
     private const val MAX_CONTINUOUS_SCROLL_DELTA = 3
     private const val TOP_START_OFFSET_THRESHOLD_PX = 48
-    private const val MIN_VISIBLE_FRACTION = 0.55f
 
     fun isEligibleGroup(groupId: String?): Boolean {
         if (groupId.isNullOrBlank()) return false
@@ -90,29 +89,15 @@ object ScrollSeenRules {
                 return emptyList()
             }
 
+            // Solo se marca leído lo que ya salió por la parte superior de la
+            // pantalla: los índices anteriores al primero visible. Un artículo
+            // que aparece por abajo, o que sigue visible al parar el scroll,
+            // no se marca, para poder leer su título sin que se ponga gris.
             val seen = LinkedHashSet<Int>()
-
-            // Mark only the bounded items that continuously scrolled past the top of the viewport.
             if (prevFirst != null && firstVisibleIndex > prevFirst) {
                 for (i in prevFirst until firstVisibleIndex) {
                     if (i in 0 until totalItemsCount) {
                         seen.add(i)
-                    }
-                }
-            }
-
-            // When scroll settles, mark items substantially visible in the viewport.
-            if (!isScrollInProgress) {
-                val viewportHeight = (viewportEnd - viewportStart).coerceAtLeast(1)
-                for (item in visibleItems) {
-                    if (item.index !in 0 until totalItemsCount || item.size <= 0) continue
-                    val itemStart = maxOf(item.offset, viewportStart)
-                    val itemEnd = minOf(item.offset + item.size, viewportEnd)
-                    val visiblePx = (itemEnd - itemStart).coerceAtLeast(0)
-                    val itemFraction = visiblePx.toFloat() / item.size.toFloat()
-                    val viewportFraction = visiblePx.toFloat() / viewportHeight.toFloat()
-                    if (itemFraction >= MIN_VISIBLE_FRACTION || viewportFraction >= 0.45f) {
-                        seen.add(item.index)
                     }
                 }
             }
@@ -153,13 +138,15 @@ object ScrollSeenRules {
                 return emptyList()
             }
 
+            // Igual que en la lista: solo se marca la página que ya salió de
+            // pantalla, nunca la que acaba de aparecer.
             val result = if (safeCurrent > prev) {
                 val delta = safeCurrent - prev
                 if (delta <= 2) {
-                    (prev..safeCurrent).toList()
+                    (prev until safeCurrent).toList()
                 } else {
-                    // Large jump: only mark the destination slide, not skipped intermediate slides.
-                    listOf(safeCurrent)
+                    // Salto grande: no se marcan las páginas saltadas ni la de destino.
+                    emptyList()
                 }
             } else {
                 emptyList()

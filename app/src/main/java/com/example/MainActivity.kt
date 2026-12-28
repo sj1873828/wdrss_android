@@ -37,6 +37,7 @@ import com.example.ui.screens.ArticlesScreen
 import com.example.ui.screens.BatchDeleteDialog
 import com.example.ui.screens.FeedEditorDialog
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.ManageGroupsDialog
 import com.example.ui.screens.LocalStorageScreen
 import com.example.ui.screens.ReaderScreen
 import com.example.ui.screens.SettingsDialog
@@ -121,6 +122,9 @@ fun MainContent(viewModel: MainViewModel) {
 
     val showSettingsDialog by viewModel.showSettingsDialog.collectAsStateWithLifecycle()
     val showFeedEditorDialog by viewModel.showFeedEditorDialog.collectAsStateWithLifecycle()
+    val showManageGroupsDialog by viewModel.showManageGroupsDialog.collectAsStateWithLifecycle()
+    val manageableGroups by viewModel.manageableGroups.collectAsStateWithLifecycle()
+    val isLoadingManageableGroups by viewModel.isLoadingManageableGroups.collectAsStateWithLifecycle()
     val showBatchDeleteDialog by viewModel.showBatchDeleteDialog.collectAsStateWithLifecycle()
     val showTitularKeywordsDialog by viewModel.showTitularKeywordsDialog.collectAsStateWithLifecycle()
     val showWdMsgDialog by viewModel.showWdMsgDialog.collectAsStateWithLifecycle()
@@ -260,6 +264,7 @@ fun MainContent(viewModel: MainViewModel) {
                             onViewModeChange = { viewModel.setViewMode(it) },
                             onTimelineEditToggle = { viewModel.toggleSelectionMode() },
                             onOpenFeedEditor = { viewModel.showFeedEditorDialog.value = true },
+                            onOpenManageGroups = { viewModel.openManageGroups() },
                             onOpenCheckFeeds = {
                                 viewModel.syncAll()
                             },
@@ -551,6 +556,16 @@ fun MainContent(viewModel: MainViewModel) {
             onSaveCsvContent = { rawCsv ->
                 viewModel.saveGroupFeeds(group, rawCsv)
             }
+        )
+    }
+
+    // Editar grupo: grupos visibles en la pantalla principal
+    if (showManageGroupsDialog) {
+        ManageGroupsDialog(
+            entries = manageableGroups,
+            isLoading = isLoadingManageableGroups,
+            onDismiss = { viewModel.showManageGroupsDialog.value = false },
+            onSave = { selected -> viewModel.saveManageGroups(selected) }
         )
     }
 

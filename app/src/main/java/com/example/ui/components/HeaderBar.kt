@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
@@ -99,6 +100,7 @@ fun HeaderBar(
     onViewModeChange: (ViewMode) -> Unit,
     onTimelineEditToggle: () -> Unit,
     onOpenFeedEditor: () -> Unit,
+    onOpenManageGroups: () -> Unit = {},
     onOpenCheckFeeds: () -> Unit,
     onOpenBatchDelete: () -> Unit,
     onOpenTagGenerator: () -> Unit,
@@ -384,6 +386,11 @@ fun HeaderBar(
                         DropdownMenuItem(
                             text = { Text("Editar palabras clave Titulares", color = WdAccentYellow) },
                             onClick = { onOpenTitularKeywords(); showMenu = false }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Editar grupo", color = TextPrimary) },
+                            leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, tint = WdAccentBlue) },
+                            onClick = { onOpenManageGroups(); showMenu = false }
                         )
                         DropdownMenuItem(
                             text = { Text("Editar y Agregar Feeds", color = TextPrimary) },

@@ -5,6 +5,7 @@ import android.util.Log
 import com.example.data.model.Article
 import com.example.data.model.FeedGroup
 import com.example.data.model.GroupStatusInfo
+import com.example.data.model.GroupVisibility
 import com.example.data.model.KeywordRelevance
 import com.example.data.model.RssFeed
 import kotlinx.coroutines.Dispatchers
@@ -361,6 +362,11 @@ class WebDavService(
 
     suspend fun getGroupList(baseUrl: String, user: String, pass: String): List<FeedGroup> = withContext(Dispatchers.IO) {
         val groupsMap = mutableMapOf<String, FeedGroup>()
+        // Grupos visibles según grupos.txt, igual que en wdrss web: si el
+        // archivo existe, solo se muestran los grupos que lista (más
+        // Favoritos y Guardar, que van aparte). Si no existe o no se puede
+        // leer, se muestran todos los descubiertos.
+        var visibleGroupIds: Set<String>? = null
 
         try {
             coroutineScope {
@@ -375,6 +381,12 @@ class WebDavService(
                 }
 
                 val gruposContent = gruposDeferred.await()
+                if (gruposContent != null) {
+                    visibleGroupIds = gruposContent.lines()
+                        .map { normalizeGroupId(it.trim()) }
+                        .filter { it.isNotBlank() }
+                        .toSet()
+                }
                 if (!gruposContent.isNullOrBlank()) {
                     val lines = gruposContent.lines().filter { it.isNotBlank() }
                     for (line in lines) {
@@ -412,8 +424,17 @@ class WebDavService(
             Log.e(TAG, "Error listing groups: ${e.message}", e)
         }
 
-        // Ensure essential groups always exist
-        val defaultGroups = listOf(
+        val visible = visibleGroupIds
+        if (visible != null) {
+            groupsMap.keys.retainAll { it in visible || it == "favoritos" || it == "guardar" }
+        }
+
+        // Ensure essential groups always exist. Con grupos.txt presente no
+        // se fuerzan los grupos por defecto: manda la selección de Ángel.
+        val defaultGroups = if (visible != null) listOf(
+            FeedGroup(id = "favoritos", name = "Favoritos", syncFileName = "favoritos_sync.txt", remoteBaseName = "favoritos"),
+            FeedGroup(id = "guardar", name = "Guardar", syncFileName = "guardar_sync.txt", remoteBaseName = "guardar")
+        ) else listOf(
             FeedGroup(id = "titulares", name = "Titulares", syncFileName = "titulares.json", remoteBaseName = "titulares"),
             FeedGroup(id = "general", name = "General", syncFileName = "general.json", remoteBaseName = "general"),
             FeedGroup(id = "tecnologia", name = "Tecnología", syncFileName = "tecnologia.json", remoteBaseName = "tecnologia"),
@@ -430,6 +451,68 @@ class WebDavService(
 
         // Always put 'titulares' at top if present, then alphabetical
         groupsMap.values.toList().sortedWith(compareBy({ it.id != "titulares" }, { it.name }))
+    }
+
+    /**
+     * «Editar grupo» de wdrss web: todos los grupos disponibles en el
+     * servidor (públicos y privados), marcados los que figuran en
+     * grupos.txt y por tanto se ven en la pantalla principal.
+     */
+    suspend fun getManageableGroups(baseUrl: String, user: String, pass: String): List<GroupVisibility> = withContext(Dispatchers.IO) {
+        val gruposContent = getFileContent(buildSafeUrl(baseUrl, "grupos.txt"), user, pass, bypassCache = true)
+        val visibleLines = gruposContent?.lines()?.map { it.trim() }?.filter { it.isNotBlank() } ?: emptyList()
+        val visibleIds = visibleLines.map { normalizeGroupId(it) }.filter { it.isNotBlank() }.toSet()
+
+        val discovered = coroutineScope {
+            val pub = async { discoverSyncFilesViaPropfind(baseUrl, user, pass, isPrivate = false) }
+            val priv = async { discoverSyncFilesViaPropfind(buildSafeUrl(baseUrl, "private/"), user, pass, isPrivate = true) }
+            pub.await() + priv.await()
+        }
+
+        val byKey = linkedMapOf<String, GroupVisibility>()
+        for (group in discovered) {
+            val remoteBase = group.remoteBaseName.ifBlank { extractRemoteBaseName(group.syncFileName) }.ifBlank { group.id }
+            // La línea de grupos.txt en wdrss web es el nombre _sync.txt.
+            val line = visibleLines.firstOrNull { normalizeGroupId(it) == group.id }
+                ?: "${remoteBase}_sync.txt"
+            byKey["${group.id}|${group.isPrivate}"] = GroupVisibility(
+                group = group,
+                gruposFileLine = line,
+                isVisible = group.id in visibleIds
+            )
+        }
+        // Grupos listados en grupos.txt que el PROPFIND no ha descubierto:
+        // se ofrecen igualmente, marcados, para no perderlos al guardar.
+        for (line in visibleLines) {
+            val id = normalizeGroupId(line)
+            if (id.isBlank() || id in EXCLUDED_GROUP_NAMES) continue
+            if (byKey.keys.none { it.startsWith("$id|") }) {
+                val remoteBase = extractRemoteBaseName(line).ifBlank { id }
+                byKey["$id|false"] = GroupVisibility(
+                    group = FeedGroup(
+                        id = id,
+                        name = cleanCategoryTitle(line).ifBlank { id.uppercase(Locale.getDefault()) },
+                        syncFileName = "${remoteBase}.json",
+                        sourceLang = extractGroupLanguage(line, id),
+                        remoteBaseName = remoteBase
+                    ),
+                    gruposFileLine = line,
+                    isVisible = true
+                )
+            }
+        }
+        byKey.values.sortedWith(compareBy({ it.group.isPrivate }, { it.group.name.lowercase(Locale.getDefault()) }))
+    }
+
+    /** Guarda la selección de «Editar grupo» en grupos.txt, como wdrss web. */
+    suspend fun saveVisibleGroups(baseUrl: String, user: String, pass: String, gruposFileLines: List<String>): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val content = gruposFileLines.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+                .joinToString("\n", postfix = if (gruposFileLines.isEmpty()) "" else "\n")
+            putFileContent(buildSafeUrl(baseUrl, "grupos.txt"), user, pass, content, "text/plain; charset=utf-8")
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun resolveRemoteBase(group: FeedGroup): String {
