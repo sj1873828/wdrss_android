@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDownload
@@ -425,6 +426,7 @@ fun HeaderBar(
                 onValueChange = onSearchQueryChange,
                 placeholder = { Text("Filtrar noticias...", color = TextSecondary) },
                 singleLine = true,
+                shape = RoundedCornerShape(24.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = WdAccentBlue,
                     unfocusedBorderColor = DarkCardBorder,

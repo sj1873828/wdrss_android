@@ -222,6 +222,7 @@ fun LocalStorageScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
+                    shape = RoundedCornerShape(24.dp),
                     placeholder = {
                         Text(
                             text = "Buscar rutas, título, artista, álbum...",

@@ -13,6 +13,7 @@ Autor: Ángel
   se ven en la pantalla principal, y guarda la selección en `grupos.txt`
   del servidor WebDAV. Si `grupos.txt` existe, la aplicación muestra solo
   los grupos seleccionados, además de Favoritos y Guardar.
+- Buscador con las esquinas bien redondeadas, no rectangular.
 - Al hacer scroll, un artículo se marca leído (texto grisáceo) solo cuando
   sale por la parte superior de la pantalla. Ya no se marca al aparecer por
   abajo ni al parar el scroll con él visible, para poder leer su título.
